@@ -1,0 +1,8 @@
+node_modules
+.next
+data
+.env*
+
+# big local files (GitHub 100 MB limit)
+/ironace_3patti (1)/
+/ironace_3patti (1).zip
