@@ -12,8 +12,8 @@ import {
 
 export default async function Settings() {
   await requireAuth('admin');
-  const s = getSettings();
-  const staff = all('SELECT id, username, perms, active FROM staff ORDER BY id DESC').map((r) => ({ ...r, perms: JSON.parse(r.perms) }));
+  const s = await getSettings();
+  const staff = (await all('SELECT id, username, perms, active FROM staff ORDER BY id DESC')).map((r) => ({ ...r, perms: JSON.parse(r.perms) }));
   return (
     <>
       <div className="page-head"><div><h1>Setting</h1><p className="sub">Business details, admin login and access for other logins</p></div></div>
@@ -26,7 +26,7 @@ export default async function Settings() {
       </section>
       <section className="card"><h2>Change login</h2>
         <ActionForm action={changeLogin} submit="Change login">
-          <label>Username<input name="username" required maxLength={60} autoComplete="username" defaultValue={get('SELECT username FROM admin').username} /></label>
+          <label>Username<input name="username" required maxLength={60} autoComplete="username" defaultValue={(await get('SELECT username FROM admin')).username} /></label>
           <label>Current password<input name="current_password" type="password" required autoComplete="current-password" /></label>
           <label>New password<input name="new_password" type="password" required minLength={6} autoComplete="new-password" /></label>
           <label>Confirm new password<input name="confirm_password" type="password" required minLength={6} autoComplete="new-password" /></label>

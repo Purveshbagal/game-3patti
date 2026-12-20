@@ -10,8 +10,8 @@ import { changeIdPassword, createId, deleteId, toggleId } from '../../actions';
 
 export default async function CreateId() {
   await requireAuth('/create-id');
-  const customers = all('SELECT id, name, mobile FROM customers ORDER BY name COLLATE NOCASE');
-  const suggested = newIdUsername();
+  const customers = await all('SELECT id, name, mobile FROM customers ORDER BY name COLLATE NOCASE');
+  const suggested = await newIdUsername();
   return (
     <>
       <div className="page-head"><div><h1>Create ID</h1><p className="sub">Create and manage customer IDs</p></div>
@@ -31,7 +31,7 @@ export default async function CreateId() {
       </div>
       <section className="card"><h2>All IDs</h2>
         <Table head={['ID', 'Password', 'Customer', '#Points', 'Status', '']} empty="No IDs yet">
-          {listIds().map((g) => (
+          {(await listIds()).map((g) => (
             <tr key={g.id}>
               <td>{g.username}</td>
               <td><Secret value={g.password} />

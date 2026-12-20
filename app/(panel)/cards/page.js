@@ -7,7 +7,7 @@ import { RANKS, SUITS, cardDigit, cardKey, syncDraws } from '@/lib/draws';
 import { num } from '@/lib/format';
 import { setDrawCard } from '../../actions';
 
-const time = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const time = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' });
 
 function Card({ card, picked }) {
   if (!card) return <span className="pc back">?</span>;
@@ -58,12 +58,12 @@ function Bets({ bets }) {
 
 export default async function CardPage() {
   await requireAuth('/cards');
-  const slot = syncDraws();
-  const draws = all('SELECT * FROM draws WHERE id >= ? ORDER BY id DESC LIMIT 30', slot - 20).map((d) => ({
+  const slot = await syncDraws();
+  const draws = (await all('SELECT * FROM draws WHERE id >= ? ORDER BY id DESC LIMIT 30', slot - 20)).map((d) => ({
     ...d, cards: JSON.parse(d.cards), pick: d.pick ? JSON.parse(d.pick) : null,
   }));
   const bets = {};
-  for (const r of all('SELECT draw_id, bets, stake, win FROM game_rounds WHERE draw_id >= ?', slot - 20)) {
+  for (const r of await all('SELECT draw_id, bets, stake, win FROM game_rounds WHERE draw_id >= ?', slot - 20)) {
     const b = (bets[r.draw_id] ??= { digits: Array(10).fill(0), stake: 0, win: 0, players: 0 });
     JSON.parse(r.bets).forEach((v, i) => { b.digits[i] += v; });
     b.stake += r.stake;

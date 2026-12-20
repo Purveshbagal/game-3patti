@@ -13,7 +13,7 @@ import { deleteCustomer, updateCustomer } from '../../../actions';
 export default async function Customer({ params }) {
   await requireAuth('/customers');
   const id = Number((await params).id);
-  const c = listCustomers().find((x) => x.id === id);
+  const c = (await listCustomers()).find((x) => x.id === id);
   if (!c) notFound();
   return (
     <>
@@ -34,14 +34,14 @@ export default async function Customer({ params }) {
       </section>
       <section className="card"><h2>IDs</h2>
         <Table head={['ID', '#Points', 'Status']} empty="No IDs yet">
-          {listIds(id).map((g) => (
+          {(await listIds(id)).map((g) => (
             <tr key={g.id}><td>{g.username}</td><td className="r">{num(g.points)}{g.pending > 0 && <><br /><small className="muted">+{num(g.pending)} not received</small></>}</td>
               <td><span className={`tag ${g.active ? 'good' : 'bad'}`}>{g.active ? 'Active' : 'Blocked'}</span></td></tr>
           ))}
         </Table>
       </section>
-      <section className="card"><h2>Transfers</h2><Transfers rows={listTransfers({ customerId: id, limit: -1 })} /></section>
-      <section className="card"><h2>Payments</h2><Payments rows={listPayments({ customerId: id, limit: -1 })} /></section>
+      <section className="card"><h2>Transfers</h2><Transfers rows={await listTransfers({ customerId: id, limit: -1 })} /></section>
+      <section className="card"><h2>Payments</h2><Payments rows={await listPayments({ customerId: id, limit: -1 })} /></section>
     </>
   );
 }

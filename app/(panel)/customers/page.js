@@ -11,7 +11,7 @@ import { addCustomer, deleteCustomer } from '../../actions';
 export default async function Customers({ searchParams }) {
   await requireAuth('/customers');
   const q = String((await searchParams).q ?? '').trim();
-  const rows = listCustomers().filter((c) => `${c.name} ${c.mobile} ${c.city}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = (await listCustomers()).filter((c) => `${c.name} ${c.mobile} ${c.city}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
       <div className="page-head"><div><h1>Customer</h1><p className="sub">Add and manage your customers</p></div>

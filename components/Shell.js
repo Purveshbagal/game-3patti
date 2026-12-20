@@ -21,7 +21,7 @@ export default function Shell({ name, user, admin, allowed, pending, logout, chi
     .map(([title, links]) => [title, links.filter(([href]) => (href === '/settings' ? admin : allowed.includes(href)))])
     .filter(([, links]) => links.length);
   const current = groups.flatMap((g) => g[1]).find(([href]) => isActive(href));
-  const today = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
   return (
     <div className="shell">

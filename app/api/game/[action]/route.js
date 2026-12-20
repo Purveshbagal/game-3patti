@@ -20,10 +20,10 @@ export async function POST(request, { params }) {
   const { action } = await params;
   try {
     const body = await request.json().catch(() => ({}));
-    if (action === 'login') return Response.json(game.login(body));
+    if (action === 'login') return Response.json(await game.login(body));
     const handler = actions[action];
     if (!handler) return Response.json({ error: 'Not found' }, { status: 404 });
-    return Response.json(handler(game.auth(request), body));
+    return Response.json(await handler(await game.auth(request), body));
   } catch (e) {
     if (e instanceof game.ApiError) return Response.json({ error: e.message }, { status: e.status });
     console.error(e);

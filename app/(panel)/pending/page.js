@@ -7,7 +7,7 @@ import { money } from '@/lib/format';
 export default async function Pending() {
   await requireAuth('/pending');
   const canPay = await can('/payments');
-  const customers = listCustomers();
+  const customers = await listCustomers();
   const owing = customers.filter((c) => c.due > 0).sort((a, b) => b.due - a.due);
   const advance = customers.filter((c) => c.due < 0).sort((a, b) => a.due - b.due);
   return (

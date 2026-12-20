@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { get, run, tx, idPoints, newIdUsername } from '@/lib/db';
+import { batch, get, run, tx, idPoints, newIdUsername } from '@/lib/db';
 import { PAGE_PATHS } from '@/lib/access';
 import { allowed, createSession, currentUser, destroySession } from '@/lib/auth';
 import { cardKey, getDraw, parseCard } from '@/lib/draws';
@@ -37,7 +37,7 @@ async function act(page, success, work) {
   if (!user) redirect('/login');
   if (!allowed(user, page)) return { error: NO_ACCESS };
   try {
-    work();
+    await work();
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     if (/UNIQUE.*mobile/.test(e.message)) return { error: 'This mobile number already exists' };
@@ -57,9 +57,9 @@ export async function login(_, fd) {
   if (Date.now() < attempts.until) return { error: 'Too many wrong attempts. Try again after 1 minute.' };
   const username = String(fd.get('username') ?? '').trim();
   const password = String(fd.get('password') ?? '');
-  const admin = get('SELECT * FROM admin WHERE id = 1');
+  const admin = await get('SELECT * FROM admin WHERE id = 1');
   // Main admin first, then staff logins made in Setting > Give access.
-  const staff = username === admin.username ? null : get('SELECT * FROM staff WHERE username = ?', username);
+  const staff = username === admin.username ? null : await get('SELECT * FROM staff WHERE username = ?', username);
   const ok = staff
     ? verifyPassword(password, staff.password_hash)
     : verifyPassword(password, admin.password_hash) && username === admin.username;
@@ -96,20 +96,24 @@ export async function updateCustomer(_, fd) {
 
 export async function deleteCustomer(_, fd) {
   // Removes the customer with all their IDs, point history and payments.
-  const result = await act('/customers', 'Customer deleted', () => tx(() => {
+  const result = await act('/customers', 'Customer deleted', () => tx(async () => {
     const id = rowId(fd);
-    get('SELECT id FROM customers WHERE id = ?', id) ?? fail('Customer not found');
+    (await get('SELECT id FROM customers WHERE id = ?', id)) ?? fail('Customer not found');
     const mine = 'SELECT id FROM game_ids WHERE customer_id = ?1';
     // Points sent to or received from another customer's ID would change that player's balance.
-    if (get(`SELECT 1 AS x FROM player_transfers
+    if (await get(`SELECT 1 AS x FROM player_transfers
       WHERE (from_id IN (${mine}) AND to_id NOT IN (${mine})) OR (to_id IN (${mine}) AND from_id NOT IN (${mine}))`, id)) {
       fail('Cannot delete: this customer has player transfers with other customers');
     }
-    run(`DELETE FROM player_transfers WHERE from_id IN (${mine}) OR to_id IN (${mine})`, id);
-    run(`DELETE FROM transfers WHERE game_id IN (${mine})`, id);
-    run('DELETE FROM game_ids WHERE customer_id = ?', id); // game sessions and rounds go with it
-    run('DELETE FROM payments WHERE customer_id = ?', id);
-    run('DELETE FROM customers WHERE id = ?', id);
+    await batch([
+      [`DELETE FROM player_transfers WHERE from_id IN (${mine}) OR to_id IN (${mine})`, id],
+      [`DELETE FROM transfers WHERE game_id IN (${mine})`, id],
+      [`DELETE FROM game_sessions WHERE game_id IN (${mine})`, id],
+      [`DELETE FROM game_rounds WHERE game_id IN (${mine})`, id],
+      ['DELETE FROM game_ids WHERE customer_id = ?', id],
+      ['DELETE FROM payments WHERE customer_id = ?', id],
+      ['DELETE FROM customers WHERE id = ?', id],
+    ]);
   }));
   if (result.ok) redirect('/customers');
   return result;
@@ -117,35 +121,55 @@ export async function deleteCustomer(_, fd) {
 
 /* ---------- Game IDs ---------- */
 export async function createId(_, fd) {
-  return act('/create-id', 'ID created', () =>
-    run('INSERT INTO game_ids (customer_id, username, password) VALUES (?, ?, ?)',
-      rowId(fd, 'customer_id', 'Customer'), text(fd, 'username') || newIdUsername(), text(fd, 'password', 'ID password')));
+  return act('/create-id', 'ID created', async () => {
+    const customerId = rowId(fd, 'customer_id', 'Customer');
+    const password = text(fd, 'password', 'ID password');
+    (await get('SELECT 1 AS x FROM customers WHERE id = ?', customerId)) ?? fail('Customer not found');
+    await run('INSERT INTO game_ids (customer_id, username, password) VALUES (?, ?, ?)',
+      customerId, text(fd, 'username') || await newIdUsername(), password);
+  });
 }
 
 // Changing the password or blocking an ID logs it out of the game.
 export async function changeIdPassword(_, fd) {
-  return act('/create-id', 'Password changed', () => tx(() => {
+  return act('/create-id', 'Password changed', () => {
     const id = rowId(fd);
-    run('UPDATE game_ids SET password = ? WHERE id = ?', text(fd, 'password', 'Password'), id);
-    run('DELETE FROM game_sessions WHERE game_id = ?', id);
-  }));
+    return batch([
+      ['UPDATE game_ids SET password = ? WHERE id = ?', text(fd, 'password', 'Password'), id],
+      ['DELETE FROM game_sessions WHERE game_id = ?', id],
+    ]);
+  });
 }
 
 export async function toggleId(_, fd) {
-  return act('/create-id', '', () => tx(() => {
+  return act('/create-id', '', () => {
     const id = rowId(fd);
-    run('UPDATE game_ids SET active = 1 - active WHERE id = ?', id);
-    run('DELETE FROM game_sessions WHERE game_id = ?', id);
-  }));
+    return batch([
+      ['UPDATE game_ids SET active = 1 - active WHERE id = ?', id],
+      ['DELETE FROM game_sessions WHERE game_id = ?', id],
+    ]);
+  });
 }
 
 export async function deleteId(_, fd) {
-  return act('/create-id', '', () => run('DELETE FROM game_ids WHERE id = ?', rowId(fd)));
+  // An ID with point history cannot be deleted (it would change balances and dues).
+  return act('/create-id', '', () => tx(async () => {
+    const id = rowId(fd);
+    if (await get(`SELECT 1 AS x FROM transfers WHERE game_id = ?1
+      UNION ALL SELECT 1 FROM player_transfers WHERE from_id = ?1 OR to_id = ?1 LIMIT 1`, id)) {
+      fail('Not allowed: linked records exist, or the record was not found');
+    }
+    await batch([
+      ['DELETE FROM game_sessions WHERE game_id = ?', id],
+      ['DELETE FROM game_rounds WHERE game_id = ?', id],
+      ['DELETE FROM game_ids WHERE id = ?', id],
+    ]);
+  }));
 }
 
 /* ---------- Point transfer ---------- */
 export async function transferPoints(_, fd) {
-  return act('/transfer', 'Points transferred', () => tx(() => {
+  return act('/transfer', 'Points transferred', () => tx(async () => {
     const gameId = rowId(fd, 'game_id', 'ID');
     const type = fd.get('type');
     const points = Number(fd.get('points'));
@@ -153,31 +177,34 @@ export async function transferPoints(_, fd) {
     if (type !== 'give' && type !== 'take') fail('Select a transfer type');
     if (!Number.isInteger(points) || points <= 0 || points > 1e9) fail('Points must be a whole number above 0');
     if (!Number.isFinite(rate) || rate < 0 || rate > 1e5) fail('Enter a valid rate');
-    const id = get('SELECT active FROM game_ids WHERE id = ?', gameId) ?? fail('ID not found');
+    const id = (await get('SELECT active FROM game_ids WHERE id = ?', gameId)) ?? fail('ID not found');
     if (!id.active) fail('This ID is blocked');
-    if (type === 'take' && idPoints(gameId) < points) fail(`Not enough points. Balance: ${idPoints(gameId)}`);
+    const balance = type === 'take' ? await idPoints(gameId) : 0;
+    if (type === 'take' && balance < points) fail(`Not enough points. Balance: ${balance}`);
     // 'give' reaches the ID only when the player taps RECEIVE in the game; 'take' is immediate.
-    run(`INSERT INTO transfers (game_id, type, points, rate, amount, note, status, done_at)
+    await run(`INSERT INTO transfers (game_id, type, points, rate, amount, note, status, done_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ?7 = 'received' THEN datetime('now') END)`,
       gameId, type, points, rate, Math.round(points * rate * 100), text(fd, 'note'), type === 'give' ? 'pending' : 'received');
   }));
 }
 
 export async function deleteTransfer(_, fd) {
-  return act('/transfer', '', () => tx(() => {
-    const t = get('SELECT * FROM transfers WHERE id = ?', rowId(fd)) ?? fail('Transfer not found');
-    if (t.type === 'give' && t.status === 'received' && idPoints(t.game_id) < t.points) fail('Cannot delete: balance would go below 0');
-    run('DELETE FROM transfers WHERE id = ?', t.id);
+  return act('/transfer', '', () => tx(async () => {
+    const t = (await get('SELECT * FROM transfers WHERE id = ?', rowId(fd))) ?? fail('Transfer not found');
+    if (t.type === 'give' && t.status === 'received' && await idPoints(t.game_id) < t.points) fail('Cannot delete: balance would go below 0');
+    await run('DELETE FROM transfers WHERE id = ?', t.id);
   }));
 }
 
 /* ---------- Payments ---------- */
 export async function addPayment(_, fd) {
-  return act('/payments', 'Payment saved', () => {
+  return act('/payments', 'Payment saved', async () => {
     const amount = Math.round(Number(fd.get('amount')) * 100);
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1e13) fail('Enter a valid amount');
-    run('INSERT INTO payments (customer_id, amount, mode, note) VALUES (?, ?, ?, ?)',
-      rowId(fd, 'customer_id', 'Customer'), amount, text(fd, 'mode', 'Mode'), text(fd, 'note'));
+    const customerId = rowId(fd, 'customer_id', 'Customer');
+    const mode = text(fd, 'mode', 'Mode');
+    (await get('SELECT 1 AS x FROM customers WHERE id = ?', customerId)) ?? fail('Customer not found');
+    await run('INSERT INTO payments (customer_id, amount, mode, note) VALUES (?, ?, ?, ?)', customerId, amount, mode, text(fd, 'note'));
   });
 }
 
@@ -189,8 +216,8 @@ export async function deletePayment(_, fd) {
 // card = 'rank-suit', or empty to let the round draw a random card.
 export async function setDrawCard(_, fd) {
   const raw = String(fd.get('card') ?? '');
-  return act('/cards', raw ? 'Hidden card set' : 'Set to random', () => tx(() => {
-    const d = getDraw(rowId(fd, 'id', 'Round')) ?? fail('Round not found');
+  return act('/cards', raw ? 'Hidden card set' : 'Set to random', () => tx(async () => {
+    const d = (await getDraw(rowId(fd, 'id', 'Round'))) ?? fail('Round not found');
     if (d.digit !== null || Date.now() >= d.bet_until) fail('This round is already closed');
     let pick = null;
     if (raw) {
@@ -198,32 +225,34 @@ export async function setDrawCard(_, fd) {
       if (JSON.parse(d.cards).some((c) => c && cardKey(c) === cardKey(card))) fail('This card is already open in this round');
       pick = JSON.stringify(card);
     }
-    run('UPDATE draws SET pick = ? WHERE id = ?', pick, d.id);
+    await run('UPDATE draws SET pick = ? WHERE id = ?', pick, d.id);
   }));
 }
 
 /* ---------- Settings ---------- */
 export async function saveSettings(_, fd) {
-  return act('admin', 'Settings saved', () => tx(() => {
+  return act('admin', 'Settings saved', () => {
     const name = text(fd, 'business_name', 'Business name');
     const rate = Number(text(fd, 'default_rate', 'Default rate'));
     if (!Number.isFinite(rate) || rate < 0 || rate > 1e5) fail('Enter a valid rate');
-    run("UPDATE settings SET value = ? WHERE key = 'business_name'", name);
-    run("UPDATE settings SET value = ? WHERE key = 'default_rate'", String(rate));
-  }));
+    return batch([
+      ["UPDATE settings SET value = ? WHERE key = 'business_name'", name],
+      ["UPDATE settings SET value = ? WHERE key = 'default_rate'", String(rate)],
+    ]);
+  });
 }
 
 export async function changeLogin(_, fd) {
-  const result = await act('admin', 'Login changed', () => tx(() => {
-    const admin = get('SELECT * FROM admin WHERE id = 1');
+  const result = await act('admin', 'Login changed', () => tx(async () => {
+    const admin = await get('SELECT * FROM admin WHERE id = 1');
     const next = String(fd.get('new_password') ?? '');
     if (!verifyPassword(String(fd.get('current_password') ?? ''), admin.password_hash)) fail('Current password is wrong');
     if (next.length < 6) fail('New password must be at least 6 characters');
     if (next !== fd.get('confirm_password')) fail('New passwords do not match');
     const username = text(fd, 'username', 'Username');
-    if (get('SELECT 1 AS x FROM staff WHERE username = ?', username)) fail('A staff login already uses this username');
-    run('UPDATE admin SET username = ?, password_hash = ? WHERE id = 1', username, hashPassword(next));
-    run('DELETE FROM sessions WHERE staff_id IS NULL'); // log out every admin device
+    if (await get('SELECT 1 AS x FROM staff WHERE username = ?', username)) fail('A staff login already uses this username');
+    await run('UPDATE admin SET username = ?, password_hash = ? WHERE id = 1', username, hashPassword(next));
+    await run('DELETE FROM sessions WHERE staff_id IS NULL'); // log out every admin device
   }));
   if (result.ok) await createSession(); // keep this one logged in
   return result;
@@ -243,12 +272,14 @@ const newPassword = (fd) => {
 };
 
 export async function addStaff(_, fd) {
-  return act('admin', 'Access given', () => {
+  return act('admin', 'Access given', async () => {
     const username = text(fd, 'username', 'Username');
     if (username.length > 60) fail('Username is too long');
-    if (username.toLowerCase() === get('SELECT username FROM admin WHERE id = 1').username.toLowerCase()
-      || get('SELECT 1 AS x FROM staff WHERE username = ?', username)) fail('This username already exists');
-    run('INSERT INTO staff (username, password_hash, perms) VALUES (?, ?, ?)', username, hashPassword(newPassword(fd)), perms(fd));
+    const password = newPassword(fd);
+    const list = perms(fd);
+    if (username.toLowerCase() === (await get('SELECT username FROM admin WHERE id = 1')).username.toLowerCase()
+      || await get('SELECT 1 AS x FROM staff WHERE username = ?', username)) fail('This username already exists');
+    await run('INSERT INTO staff (username, password_hash, perms) VALUES (?, ?, ?)', username, hashPassword(password), list);
   });
 }
 
@@ -258,25 +289,31 @@ export async function updateStaffAccess(_, fd) {
 }
 
 export async function changeStaffPassword(_, fd) {
-  return act('admin', 'Password changed', () => tx(() => {
+  return act('admin', 'Password changed', () => {
     const id = rowId(fd);
-    run('UPDATE staff SET password_hash = ? WHERE id = ?', hashPassword(newPassword(fd)), id);
-    run('DELETE FROM sessions WHERE staff_id = ?', id);
-  }));
+    return batch([
+      ['UPDATE staff SET password_hash = ? WHERE id = ?', hashPassword(newPassword(fd)), id],
+      ['DELETE FROM sessions WHERE staff_id = ?', id],
+    ]);
+  });
 }
 
 export async function toggleStaff(_, fd) {
-  return act('admin', '', () => tx(() => {
+  return act('admin', '', () => {
     const id = rowId(fd);
-    run('UPDATE staff SET active = 1 - active WHERE id = ?', id);
-    run('DELETE FROM sessions WHERE staff_id = ?', id);
-  }));
+    return batch([
+      ['UPDATE staff SET active = 1 - active WHERE id = ?', id],
+      ['DELETE FROM sessions WHERE staff_id = ?', id],
+    ]);
+  });
 }
 
 export async function deleteStaff(_, fd) {
-  return act('admin', '', () => tx(() => {
+  return act('admin', '', () => {
     const id = rowId(fd);
-    run('DELETE FROM sessions WHERE staff_id = ?', id);
-    run('DELETE FROM staff WHERE id = ?', id);
-  }));
+    return batch([
+      ['DELETE FROM sessions WHERE staff_id = ?', id],
+      ['DELETE FROM staff WHERE id = ?', id],
+    ]);
+  });
 }

@@ -4,7 +4,7 @@ import { getSettings } from '@/lib/db';
 
 export async function generateMetadata() {
   await connection();
-  return { title: getSettings().business_name };
+  return { title: (await getSettings()).business_name };
 }
 
 export default function RootLayout({ children }) {

@@ -8,7 +8,7 @@ import { addPayment } from '../../actions';
 
 export default async function PaymentIn({ searchParams }) {
   await requireAuth('/payments');
-  const customers = listCustomers().sort((a, b) => a.name.localeCompare(b.name));
+  const customers = (await listCustomers()).sort((a, b) => a.name.localeCompare(b.name));
   const wanted = Number((await searchParams).customer);
   const picked = customers.find((c) => c.id === wanted);
   return (
@@ -30,7 +30,7 @@ export default async function PaymentIn({ searchParams }) {
           </ActionForm>
         </Modal>
       </div>
-      <section className="card"><h2>Last 200 payments</h2><Payments rows={listPayments()} /></section>
+      <section className="card"><h2>Last 200 payments</h2><Payments rows={await listPayments()} /></section>
     </>
   );
 }

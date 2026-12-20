@@ -7,11 +7,11 @@ export default async function PanelLayout({ children }) {
   const me = await requireAuth();
   return (
     <Shell
-      name={getSettings().business_name}
+      name={(await getSettings()).business_name}
       user={me.username}
       admin={me.admin}
       allowed={me.perms}
-      pending={listCustomers().filter((c) => c.due > 0).length}
+      pending={(await listCustomers()).filter((c) => c.due > 0).length}
       logout={logout}
     >
       {children}
