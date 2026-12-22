@@ -1,40 +1,32 @@
 import ActionForm from '@/components/ActionForm';
 import Modal from '@/components/Modal';
 import RowAction from '@/components/RowAction';
-import Secret from '@/components/Secret';
 import { Table } from '@/components/Tables';
 import { requireAuth } from '@/lib/auth';
-import { all, listIds, newIdUsername } from '@/lib/db';
-import { num } from '@/lib/format';
-import { changeIdPassword, createId, deleteId, toggleId } from '../../actions';
+import { listIds } from '@/lib/db';
+import { istTime, num } from '@/lib/format';
+import { changeIdPassword, deleteId, generateIds, toggleId } from '../../actions';
 
+// IDs the admin has made and not sent yet. Sent IDs move to the ID page.
 export default async function CreateId() {
   await requireAuth('/create-id');
-  const customers = await all('SELECT id, name, mobile FROM customers ORDER BY name COLLATE NOCASE');
-  const suggested = await newIdUsername();
+  const ids = await listIds({ pool: true });
   return (
     <>
-      <div className="page-head"><div><h1>Create ID</h1><p className="sub">Create and manage customer IDs</p></div>
-        <Modal label="+ Create ID" title="Create ID">
-          {!customers.length && <p className="muted">Add a customer first.</p>}
-          <ActionForm action={createId} submit="Create ID">
-            <label>Customer
-              <select name="customer_id" required defaultValue="">
-                <option value="" disabled>Select customer</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.name} – {c.mobile}</option>)}
-              </select>
-            </label>
-            <label>ID username<input name="username" key={suggested} defaultValue={suggested}maxLength={100} autoComplete="off" /></label>
-            <label>ID password<input name="password" required maxLength={100} autoComplete="off" /></label>
+      <div className="page-head"><div><h1>Create ID</h1><p className="sub">IDs here are ready to send from Transfer ID</p></div>
+        <Modal label="+ Create" title="Create ID">
+          <ActionForm action={generateIds} submit="Generate">
+            <label>No. of IDs<input name="count" type="number" min="1" max="500" step="1" required /></label>
           </ActionForm>
         </Modal>
       </div>
-      <section className="card"><h2>All IDs</h2>
-        <Table head={['ID', 'Password', 'Customer', '#Points', 'Status', '']} empty="No IDs yet">
-          {(await listIds()).map((g) => (
+      <section className="card"><h2>Not sent ({num(ids.length)})</h2>
+        <Table head={['Created', 'ID', 'Password', 'Status', '']} empty="No IDs. Click + Create to make some.">
+          {ids.map((g) => (
             <tr key={g.id}>
-              <td>{g.username}</td>
-              <td><Secret value={g.password} />
+              <td className="nowrap">{istTime(g.created_at)}</td>
+              <td><code>{g.username}</code></td>
+              <td><code>{g.password}</code>{' '}
                 <Modal label="Change" title={`Change password: ${g.username}`} buttonClass="link">
                   <ActionForm action={changeIdPassword} submit="Save">
                     <input type="hidden" name="id" value={g.id} />
@@ -42,7 +34,6 @@ export default async function CreateId() {
                   </ActionForm>
                 </Modal>
               </td>
-              <td>{g.customer}</td><td className="r">{num(g.points)}{g.pending > 0 && <><br /><small className="muted">+{num(g.pending)} not received</small></>}</td>
               <td><span className={`tag ${g.active ? 'good' : 'bad'}`}>{g.active ? 'Active' : 'Blocked'}</span></td>
               <td><div className="actions">
                 <RowAction action={toggleId} id={g.id} label={g.active ? 'Block' : 'Activate'} />
@@ -55,3 +46,4 @@ export default async function CreateId() {
     </>
   );
 }
+

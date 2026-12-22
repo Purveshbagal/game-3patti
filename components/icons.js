@@ -13,6 +13,11 @@ const PATHS = {
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',
   cards: 'M4 7.5l7-2 3.5 12.5-7 2zM14.5 4.5l5 1.5-3 11M9 11.5l1 1.5',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+  list: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
+  wallet: 'M3 7h18v13H3zM3 7l3-4h12l3 4M16 13.5h2',
+  withdraw: 'M12 21V9M7 14l5-5 5 5M4 3h16',
+  report: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8M9 9h2',
 };
 
 export function Icon({ name, className = 'i' }) {

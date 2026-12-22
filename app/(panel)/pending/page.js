@@ -18,7 +18,7 @@ export default async function Pending() {
         <Table head={['Customer', 'Mobile', '#Points amount', '#Paid', '#Pending', '']} empty="No pending payments">
           {owing.map((c) => (
             <tr key={c.id}>
-              <td><Link href={`/customers/${c.id}`}><span className="person"><span className="avatar">{c.name.trim().charAt(0).toUpperCase()}</span>{c.name}</span></Link></td><td>{c.mobile}</td>
+              <td><span className="person"><span className="avatar">{c.name.trim().charAt(0).toUpperCase()}</span>{c.name}</span></td><td>{c.mobile}</td>
               <td className="r">{money(c.billed)}</td><td className="r">{money(c.paid)}</td><td className="r"><strong>{money(c.due)}</strong></td>
               <td>{canPay && <Link className="btn small" href={`/payments?customer=${c.id}`}>Receive</Link>}</td>
             </tr>
@@ -29,7 +29,7 @@ export default async function Pending() {
         <section className="card"><h2>Advance (customer paid extra)</h2>
           <Table head={['Customer', 'Mobile', '#Advance']} empty="">
             {advance.map((c) => (
-              <tr key={c.id}><td><Link href={`/customers/${c.id}`}><span className="person"><span className="avatar">{c.name.trim().charAt(0).toUpperCase()}</span>{c.name}</span></Link></td><td>{c.mobile}</td><td className="r">{money(-c.due)}</td></tr>
+              <tr key={c.id}><td><span className="person"><span className="avatar">{c.name.trim().charAt(0).toUpperCase()}</span>{c.name}</span></td><td>{c.mobile}</td><td className="r">{money(-c.due)}</td></tr>
             ))}
           </Table>
         </section>

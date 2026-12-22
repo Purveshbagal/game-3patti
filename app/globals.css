@@ -226,3 +226,32 @@ td.empty { padding: 44px 22px; text-align: center; color: var(--muted); }
 .check input { width: 17px; height: 17px; margin: 0; accent-color: var(--brand); box-shadow: none; }
 .access .table-wrap { border-top: 1px solid var(--line); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Users & IDs ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-2); font-size: 13px; }
+.tabs a small { color: var(--muted); font-weight: 600; }
+.tabs a:hover { text-decoration: none; border-color: var(--field); }
+.tabs a.on { border-color: var(--brand); background: var(--brand); color: #fff; }
+.tabs a.on small { color: #d5ece7; }
+select.status { width: auto; height: 32px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+select.status.good { border-color: #bfe5cb; background: var(--good-bg); color: var(--good); }
+select.status.bad { border-color: #f1c4bf; background: var(--bad-bg); color: var(--bad); }
+td code { padding: 2px 7px; border-radius: 6px; background: #f1f5f9; font-size: 13px; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 12px 18px; border: 1px solid #f0d28c; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); animation: notice-blink 1.2s ease-in-out infinite; }
+.notice .btn { background: var(--brand); border-color: var(--brand); color: #fff; }
+@keyframes notice-blink { 50% { background: #fffaf0; border-color: var(--gold); box-shadow: 0 0 0 4px #e0b25a40; } }
+.badge.blink { animation: badge-blink 1s steps(2, start) infinite; }
+@keyframes badge-blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .notice, .badge.blink { animation: none; } }
+
+/* ---------- Point transfer & collection ---------- */
+.multi-tools input[type=search] { height: 36px; }
+.option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.option small { color: var(--muted); font-weight: 500; }
+.option:hover { background: #f8fafc; }
+.option.on { background: var(--brand-50); color: var(--brand); }
+.multi-list .none { margin: 8px; }
+.dates { width: auto; }
+.dates input { width: 160px; }
+.neg { color: var(--bad); }
