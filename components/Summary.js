@@ -16,10 +16,10 @@ export function Tile({ label, value, sub, icon, tone = '' }) {
 // From / to date filter; submits as ?from=&to=.
 export function Dates({ from, to }) {
   return (
-    <form className="search dates">
-      <input type="date" name="from" defaultValue={from ?? ''} aria-label="From date" />
-      <input type="date" name="to" defaultValue={to ?? ''} aria-label="To date" />
-      <button className="btn ghost">Show</button>
+    <form className="dates">
+      <label>From Date :<input type="date" name="from" defaultValue={from ?? ''} /></label>
+      <label>To Date :<input type="date" name="to" defaultValue={to ?? ''} /></label>
+      <button className="btn">Search</button>
     </form>
   );
 }

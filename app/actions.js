@@ -9,6 +9,7 @@ import { allowed, createSession, currentUser, destroySession } from '@/lib/auth'
 import { cardKey, getDraw, parseCard } from '@/lib/draws';
 import { hashPassword, samePassword, verifyPassword } from '@/lib/password';
 import { CHILD, PARENT, availableIds } from '@/lib/users';
+import { checkCaptcha, newCaptcha } from '@/lib/captcha';
 
 class UserError extends Error {}
 const fail = (msg) => { throw new UserError(msg); };
@@ -56,8 +57,12 @@ async function act(page, success, work) {
 /* ---------- Login ---------- */
 const attempts = (globalThis.__attempts ??= { count: 0, until: 0 });
 
+// Every failed try returns a new captcha with the error.
 export async function login(_, fd) {
-  if (Date.now() < attempts.until) return { error: 'Too many wrong attempts. Try again after 1 minute.' };
+  const failed = async (error) => ({ error, captcha: await newCaptcha() });
+  if (Date.now() < attempts.until) return failed('Too many wrong attempts. Try again after 1 minute.');
+  const wrongCaptcha = await checkCaptcha(fd.get('captcha_token'), fd.get('captcha'));
+  if (wrongCaptcha) return failed(wrongCaptcha);
   const username = String(fd.get('username') ?? '').trim();
   const password = String(fd.get('password') ?? '');
   const admin = await get('SELECT * FROM admin WHERE id = 1');
@@ -72,13 +77,18 @@ export async function login(_, fd) {
       attempts.count = 0;
       attempts.until = Date.now() + 60_000;
     }
-    return { error: 'Wrong username or password' };
+    return failed('Wrong username or password');
   }
   attempts.count = 0;
-  if (staff && !staff.active) return { error: 'This login is blocked' };
-  if (user && !user.active) return { error: 'This login is inactive. Contact admin.' };
+  if (staff && !staff.active) return failed('This login is blocked');
+  if (user && !user.active) return failed('This login is inactive. Contact admin.');
   await createSession({ staffId: staff?.id, userId: user?.id });
   redirect(staff ? PAGE_PATHS.find((p) => JSON.parse(staff.perms).includes(p)) ?? '/' : '/');
+}
+
+// New captcha picture for the login page's refresh button.
+export async function refreshCaptcha() {
+  return newCaptcha();
 }
 
 export async function logout() {
@@ -364,16 +374,17 @@ export async function deleteUser(_, fd) {
 }
 
 /* ---------- ID transfer down the chain ---------- */
-// Admin -> SM -> AM -> Master. The oldest IDs go first; they leave the sender at once
+// Admin -> any user; SM -> its AMs; AM -> its Masters. The oldest IDs go first; they leave the sender at once
 // and reach the receiver when they tap Collect.
 export async function sendIds(_, fd) {
   return act('/id-transfer', 'IDs sent', (me) => tx(async () => {
-    const role = CHILD[me.role] ?? fail(NO_ACCESS);
+    // The admin may send to any user; SM / AM only to users directly under them.
+    if (!CHILD[me.role]) fail(NO_ACCESS);
     const toId = rowId(fd, 'to_user', 'User');
     const qty = Number(fd.get('qty'));
     if (!Number.isInteger(qty) || qty < 1 || qty > 10_000) fail('Enter a valid number of IDs');
-    const to = (await get('SELECT * FROM users WHERE id = ? AND role = ?', toId, role)) ?? fail('User not found');
-    if (me.userId && to.parent_id !== me.userId) fail('User not found');
+    const to = (await get('SELECT * FROM users WHERE id = ?', toId)) ?? fail('User not found');
+    if (me.userId && (to.parent_id !== me.userId || to.role !== CHILD[me.role])) fail('User not found');
     if (!to.active) fail('This user is inactive');
     const ids = await availableIds(me.userId, qty);
     if (ids.length < qty) fail(`Only ${ids.length} IDs available`);

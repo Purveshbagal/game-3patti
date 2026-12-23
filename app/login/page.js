@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
-import ActionForm from '@/components/ActionForm';
-import { Icon } from '@/components/icons';
-import PasswordInput from '@/components/PasswordInput';
+import LoginForm from '@/components/LoginForm';
+import Logo from '@/components/Logo';
 import { isLoggedIn } from '@/lib/auth';
-import { login } from '../actions';
+import { newCaptcha } from '@/lib/captcha';
+import { getSettings } from '@/lib/db';
+import { login, refreshCaptcha } from '../actions';
 
 export const metadata = { title: 'Admin Panel' };
 
@@ -12,24 +13,14 @@ export default async function Login() {
   return (
     <main className="login">
       <section className="login-brand">
-        <span className="login-logo"><Icon name="shield" /></span>
-        <h1>Admin Panel</h1>
-        <span className="rule" />
-        <small className="login-copy">© {new Date().getFullYear()} Admin Panel</small>
+        <span className="login-logo"><Logo size={36} /></span>
+        <h1>{(await getSettings()).business_name}</h1>
       </section>
       <section className="login-panel">
         <div className="login-form">
           <h2>Login</h2>
-          <p className="muted">Enter your username and password to continue.</p>
-          <ActionForm action={login} submit="Login" className="form stack">
-            <label>Username
-              <span className="field">
-                <Icon name="user" />
-                <input name="username" required autoFocus autoComplete="username" />
-              </span>
-            </label>
-            <label>Password<PasswordInput name="password" required autoComplete="current-password" /></label>
-          </ActionForm>
+          <p className="muted">Enter your details to continue.</p>
+          <LoginForm login={login} refresh={refreshCaptcha} captcha={await newCaptcha()} />
         </div>
       </section>
     </main>

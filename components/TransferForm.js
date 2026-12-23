@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import ActionForm from './ActionForm';
-import { money, num } from '@/lib/format';
+import IdPicker from './IdPicker';
+import { money } from '@/lib/format';
 
 export default function TransferForm({ action, ids, defaultRate }) {
   const [amount, setAmount] = useState(0);
@@ -11,12 +12,7 @@ export default function TransferForm({ action, ids, defaultRate }) {
   };
   return (
     <ActionForm action={action} submit="Transfer" onDone={() => setAmount(0)}>
-      <label>ID
-        <select name="game_id" required defaultValue="">
-          <option value="" disabled>Select ID</option>
-          {ids.map((g) => <option key={g.id} value={g.id}>{g.username} – {g.customer} ({num(g.points)} pts{g.pending > 0 ? `, ${num(g.pending)} not received` : ''})</option>)}
-        </select>
-      </label>
+      <div className="label">ID<IdPicker ids={ids} /></div>
       <label>Type
         <select name="type" defaultValue="give">
           <option value="give">Give points (to customer)</option>
