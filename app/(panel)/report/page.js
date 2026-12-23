@@ -1,4 +1,5 @@
-import { Dates, Tile, day, periodLabel } from '@/components/Summary';
+import ReportShell from '@/components/ReportShell';
+import { Tile, day, periodLabel } from '@/components/Summary';
 import { Table } from '@/components/Tables';
 import { ROLE_LABEL } from '@/lib/access';
 import { requireAuth } from '@/lib/auth';
@@ -21,17 +22,14 @@ export default async function Report({ searchParams }) {
   const taken = rows.reduce((a, r) => a + r.w_total, own.taken);
   const label = child && ROLE_LABEL[child];
   return (
-    <>
-      <div className="page-head">
-        <div><h1>Report</h1><p className="sub">Transferred points minus withdrawal{child ? `, for every ${label} and the users under them` : ''}</p></div>
-        <Dates from={from} to={to} />
-      </div>
+    <ReportShell path="/report" title="Summary" fields={['from', 'to']} values={{ from, to }} button="Search"
+      extra={<span className="rep-note">Transferred − withdrawal{child ? ` · every ${label} with the users under them` : ''}</span>}>
       <div className="tiles">
         <Tile label="Transferred" value={num(given)} sub={periodLabel(from, to)} icon="transfer" />
         <Tile label="Withdrawal" value={num(taken)} sub={periodLabel(from, to)} icon="withdraw" />
         <Tile label="Balance" value={<Net value={given - taken} />} sub="Transferred - withdrawal" icon="report" tone={given - taken < 0 ? 'warn' : ''} />
       </div>
-      <section className="card"><h2>{child ? `${label} report` : 'My report'}</h2>
+      <h3 className="rep-sub">{child ? `${label} report` : 'My report'}</h3>
         <Table head={['Name', 'Login ID', '#Transferred', '#Withdrawal', '#Balance']} empty={`No ${label} users`}>
           {[
             ...(own.given || own.taken || !child ? [
@@ -51,7 +49,6 @@ export default async function Report({ searchParams }) {
             )),
           ]}
         </Table>
-      </section>
-    </>
+    </ReportShell>
   );
 }

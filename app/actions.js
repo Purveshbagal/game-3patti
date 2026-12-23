@@ -304,7 +304,9 @@ const adminOnly = (me) => { if (me.role !== 'ADMIN') fail(NO_ACCESS); };
 const userFields = (fd) => {
   const password = text(fd, 'password', 'Password');
   if (password.length < 4 || password.length > 50) fail('Password must be 4 to 50 characters');
-  return { name: text(fd, 'name', 'Name'), mobile: mobileNo(fd), address: text(fd, 'address'), password };
+  const rev = Number(fd.get('rev_percent') || 0);
+  if (!Number.isFinite(rev) || rev < 0 || rev > 100) fail('Revenue % must be from 0 to 100');
+  return { name: text(fd, 'name', 'Name'), mobile: mobileNo(fd), address: text(fd, 'address'), password, rev };
 };
 
 export async function addUser(_, fd) {
@@ -323,8 +325,8 @@ export async function addUser(_, fd) {
     if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) fail('Login ID: 3 to 30 letters or digits, no spaces');
     if (await get(`SELECT 1 AS x FROM users WHERE username = ?1 UNION ALL SELECT 1 FROM staff WHERE username = ?1
       UNION ALL SELECT 1 FROM admin WHERE username = ?1 COLLATE NOCASE`, username)) fail('This login ID already exists');
-    await run('INSERT INTO users (name, mobile, address, role, parent_id, username, password) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      f.name, f.mobile, f.address, role, parentId, username, f.password);
+    await run(`INSERT INTO users (name, mobile, address, role, parent_id, username, password, rev_percent)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, f.name, f.mobile, f.address, role, parentId, username, f.password, f.rev);
   });
 }
 
@@ -336,7 +338,8 @@ export async function updateUser(_, fd) {
     const f = userFields(fd);
     const u = (await get('SELECT password FROM users WHERE id = ?', id)) ?? fail('User not found');
     await batch([
-      ['UPDATE users SET name = ?, mobile = ?, address = ?, password = ? WHERE id = ?', f.name, f.mobile, f.address, f.password, id],
+      ['UPDATE users SET name = ?, mobile = ?, address = ?, password = ?, rev_percent = ? WHERE id = ?',
+        f.name, f.mobile, f.address, f.password, f.rev, id],
       ...(u.password === f.password ? [] : [['DELETE FROM sessions WHERE user_id = ?', id]]),
     ]);
   });
@@ -423,6 +426,16 @@ export async function givePoints(_, fd) {
     const rate = Number((await getSettings()).default_rate) || 0;
     await run(`INSERT INTO transfers (game_id, type, points, rate, amount, status, by_user) VALUES (?, 'give', ?, ?, ?, 'pending', ?)`,
       gameId, points, rate, Math.round(points * rate * 100), me.userId);
+  });
+}
+
+// Takes back a transfer the player has not received yet (shows as Cancelled in reports).
+export async function cancelGive(_, fd) {
+  return act('/point-transfer', 'Transfer cancelled', async (me) => {
+    if (!me.userId) fail(NO_ACCESS);
+    const { changes } = await run(`UPDATE transfers SET status = 'cancelled', done_at = datetime('now')
+      WHERE id = ? AND by_user = ? AND type = 'give' AND status = 'pending'`, rowId(fd), me.userId);
+    if (!changes) fail('Already received or rejected; cannot cancel');
   });
 }
 

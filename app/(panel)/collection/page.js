@@ -26,7 +26,7 @@ export default async function Collection({ searchParams }) {
         <div className="tiles"><Tile label="My collection" value={num(own)} sub={period} icon="wallet" /></div>
         <section className="card"><h2>Transfers</h2>
           <Table head={['Date', 'ID', '#Points']} empty="No transfers">
-            {rows.filter((t) => t.status !== 'rejected').map((t) => (
+            {rows.filter((t) => t.status === 'pending' || t.status === 'received').map((t) => (
               <tr key={t.id}><td className="nowrap">{t.at}</td><td><code>{t.username}</code></td><td className="r">{num(t.points)}</td></tr>
             ))}
           </Table>

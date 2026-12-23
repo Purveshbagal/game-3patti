@@ -30,6 +30,7 @@ export default function UserForm({ action, parents, loginIds, password }) {
           </select>
         </label>
       )}
+      <label>Revenue %<input name="rev_percent" type="number" min="0" max="100" step="any" defaultValue="0" /></label>
       <label>Login ID<input key={loginIds[role]} name="username" required maxLength={30} autoComplete="off" defaultValue={loginIds[role]} /></label>
       <label>Password<input key={password} name="password" required maxLength={50} autoComplete="off" defaultValue={password} /></label>
     </ActionForm>

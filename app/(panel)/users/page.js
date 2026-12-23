@@ -44,7 +44,7 @@ async function AdminUsers({ searchParams }) {
             ))}
           </nav>
         </div>
-        <Table head={['Created', 'Name', 'Number', 'Address', 'Designation', 'Under', 'Login ID', 'Password', '#IDs', 'Status', '']} empty="No users yet">
+        <Table head={['Created', 'Name', 'Number', 'Address', 'Designation', 'Under', 'Login ID', 'Password', '#Rev %', '#IDs', 'Status', '']} empty="No users yet">
           {rows.map((u) => (
             <tr key={u.id}>
               <td className="nowrap">{u.at}</td>
@@ -52,6 +52,7 @@ async function AdminUsers({ searchParams }) {
               <td><span className="tag">{ROLE_LABEL[u.role]}</span></td>
               <td>{u.parent_name ? <>{u.parent_name}<br /><small className="muted">{u.parent_login}</small></> : <span className="muted">Admin</span>}</td>
               <td><code>{u.username}</code></td><td><code>{u.password}</code></td>
+              <td className="r">{u.rev_percent}</td>
               <td className="r">{num(u.in_hand)}</td>
               <td><StatusSelect action={setUserActive} id={u.id} active={!!u.active} /></td>
               <td><div className="actions">
@@ -61,6 +62,7 @@ async function AdminUsers({ searchParams }) {
                     <label>Name<input name="name" required maxLength={100} defaultValue={u.name} /></label>
                     <label>Number<input name="mobile" type="tel" required defaultValue={u.mobile} /></label>
                     <label>Address<input name="address" maxLength={300} defaultValue={u.address} /></label>
+                    <label>Revenue %<input name="rev_percent" type="number" min="0" max="100" step="any" defaultValue={u.rev_percent} /></label>
                     <label>Password<input name="password" required maxLength={50} autoComplete="off" defaultValue={u.password} /></label>
                   </ActionForm>
                 </Modal>

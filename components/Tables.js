@@ -23,7 +23,7 @@ export async function Transfers({ rows }) {
         <tr key={t.id}>
           <td className="nowrap">{t.at}</td><td>{t.username}</td><td>{t.customer}</td>
           <td><span className={`tag ${t.type === 'give' ? 'good' : 'warn'}`}>{t.type === 'give' ? 'Given' : 'Taken back'}</span>{' '}
-            {t.status !== 'received' && <span className={`tag ${t.status === 'pending' ? 'warn' : 'bad'}`}>{t.status === 'pending' ? 'Waiting for receive' : 'Rejected'}</span>}</td>
+            {t.status !== 'received' && <span className={`tag ${{ pending: 'warn', rejected: 'bad' }[t.status] ?? ''}`}>{{ pending: 'Waiting for receive', rejected: 'Rejected', cancelled: 'Cancelled' }[t.status]}</span>}</td>
           <td className="r">{num(t.points)}</td><td className="r">{t.rate}</td><td className="r">{money(t.amount)}</td>
           <td>{t.note}</td>
           <td>{canDelete && <RowAction action={deleteTransfer} id={t.id} label="Delete" danger confirm="Delete this transfer? Points and pending amount will be reversed." />}</td>
